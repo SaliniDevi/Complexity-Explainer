@@ -1,0 +1,7 @@
+# Services Directory
+
+This directory contains service layer code for API communication.
+
+## Structure:
+- api.ts - Axios instance configuration and API methods
+- analysisService.ts - Code analysis API calls

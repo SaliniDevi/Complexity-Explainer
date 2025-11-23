@@ -1,0 +1,8 @@
+# Components Directory
+
+This directory contains React components for the Complexity Explainer application.
+
+## Structure:
+- CodeEditor.tsx - Monaco editor component with syntax highlighting
+- AnalysisForm.tsx - Form component for code submission
+- ResultsDisplay.tsx - Component to display analysis results

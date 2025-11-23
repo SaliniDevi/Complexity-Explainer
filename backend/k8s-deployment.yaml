@@ -1,0 +1,178 @@
+# Kubernetes deployment configuration for Complexity Explainer Backend
+# This file provides a production-ready deployment with health checks and resource limits
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: default
+data:
+  LOG_LEVEL: "INFO"
+  LLM_TIMEOUT: "30"
+  RATE_LIMIT_PER_MINUTE: "100"
+  WORKERS: "4"
+  PORT: "8000"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backend-secrets
+  namespace: default
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql+asyncpg://user:password@postgres-service:5432/complexity_explainer"
+  OPENAI_API_KEY: "your-openai-api-key-here"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: complexity-explainer-backend
+  namespace: default
+  labels:
+    app: complexity-explainer
+    component: backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: complexity-explainer
+      component: backend
+  template:
+    metadata:
+      labels:
+        app: complexity-explainer
+        component: backend
+    spec:
+      containers:
+      - name: backend
+        image: complexity-explainer-backend:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8000
+          name: http
+          protocol: TCP
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: backend-secrets
+              key: DATABASE_URL
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: backend-secrets
+              key: OPENAI_API_KEY
+        - name: LOG_LEVEL
+          valueFrom:
+            configMapKeyRef:
+              name: backend-config
+              key: LOG_LEVEL
+        - name: LLM_TIMEOUT
+          valueFrom:
+            configMapKeyRef:
+              name: backend-config
+              key: LLM_TIMEOUT
+        - name: RATE_LIMIT_PER_MINUTE
+          valueFrom:
+            configMapKeyRef:
+              name: backend-config
+              key: RATE_LIMIT_PER_MINUTE
+        - name: WORKERS
+          valueFrom:
+            configMapKeyRef:
+              name: backend-config
+              key: WORKERS
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: backend-config
+              key: PORT
+        - name: CORS_ORIGINS
+          value: "https://your-frontend-domain.com"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+            scheme: HTTP
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          successThreshold: 1
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          successThreshold: 1
+          failureThreshold: 3
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8000
+            scheme: HTTP
+          initialDelaySeconds: 0
+          periodSeconds: 5
+          timeoutSeconds: 3
+          successThreshold: 1
+          failureThreshold: 12
+      restartPolicy: Always
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: complexity-explainer-backend-service
+  namespace: default
+  labels:
+    app: complexity-explainer
+    component: backend
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8000
+    protocol: TCP
+    name: http
+  selector:
+    app: complexity-explainer
+    component: backend
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: complexity-explainer-backend-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: complexity-explainer-backend
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

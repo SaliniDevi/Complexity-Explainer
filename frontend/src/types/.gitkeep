@@ -1,0 +1,7 @@
+# Types Directory
+
+This directory contains TypeScript type definitions and interfaces.
+
+## Structure:
+- analysis.ts - Types for analysis requests and responses
+- common.ts - Common types used across the application

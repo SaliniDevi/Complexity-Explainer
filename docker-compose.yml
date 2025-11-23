@@ -1,0 +1,105 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: complexity-explainer-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: complexity_explainer
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - complexity-network
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: complexity-explainer-backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/complexity_explainer
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: postgres
+      OPENAI_API_KEY: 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
+      LLM_TIMEOUT: 30
+      LOG_LEVEL: INFO
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      RATE_LIMIT_PER_MINUTE: 100
+      PORT: 8000
+      WORKERS: 2
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health', timeout=5.0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - complexity-network
+    restart: unless-stopped
+
+  backend-dev:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: complexity-explainer-backend-dev
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/complexity_explainer
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: postgres
+      OPENAI_API_KEY: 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
+      LLM_TIMEOUT: 30
+      LOG_LEVEL: DEBUG
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      RATE_LIMIT_PER_MINUTE: 100
+    ports:
+      - "8001:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    networks:
+      - complexity-network
+    profiles:
+      - dev
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: complexity-explainer-frontend
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev
+    networks:
+      - complexity-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  complexity-network:
+    driver: bridge

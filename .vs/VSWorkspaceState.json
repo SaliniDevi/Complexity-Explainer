@@ -1,0 +1,10 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\backend",
+    "\\backend\\app",
+    "\\frontend\\src"
+  ],
+  "SelectedNode": "\\backend\\app\\llm_service.py",
+  "PreviewInSolutionExplorer": false
+}

@@ -1,0 +1,7 @@
+# Hooks Directory
+
+This directory contains custom React hooks.
+
+## Structure:
+- useAnalysis.ts - Hook for managing code analysis state with React Query
+- useCodeEditor.ts - Hook for managing code editor state
